@@ -18,13 +18,11 @@ export async function POST(
   }
 
   try {
-    const result = await sendReminder(reminderId, {});
+    const result = await sendReminder(reminderId);
     return NextResponse.json(result);
   } catch (error) {
     if (isReminderError(error)) {
-      const message = error instanceof Error ? error.message : 'Cannot send reminder';
-      const notFound = /not found/i.test(message);
-      return NextResponse.json({ error: message }, { status: notFound ? 404 : 409 });
+      return NextResponse.json({ error: error.message }, { status: error.status });
     }
     return NextResponse.json({ error: 'Internal error' }, { status: 500 });
   }

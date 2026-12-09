@@ -27,7 +27,7 @@ const NAV_ITEMS = [
   { label: 'Customers', href: '/customers', icon: Users },
   { label: 'Invoices', href: '/invoices', icon: FileText },
   { label: 'Generate Invoices', href: '/generate-invoices', icon: Sparkles },
-  { label: 'Reminder Draft', href: '/reminder-draft', icon: BellRing },
+  { label: 'Payment reminders', href: '/reminder-draft', icon: BellRing },
   { label: 'Bills', href: '/bills', icon: Receipt },
   { label: 'Cash Forecast', href: '/cash-forecast', icon: TrendingUp },
   { label: 'What-If Scenario', href: '/what-if-scenario', icon: SlidersHorizontal },
@@ -148,18 +148,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <div className="hidden border-b border-border/60 sm:flex">{brand}</div>
         {nav}
 
-        {/* Footer status in sidebar */}
-        <div className="border-t border-border/60 p-3.5 space-y-2">
-          <div className="flex items-center gap-2 rounded-lg bg-muted/40 p-2">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
-            </span>
-            <div className="min-w-0 text-xs">
-              <p className="font-medium text-foreground">Home Tutor Mode</p>
-              <p className="text-muted-foreground truncate">Auto-chase active</p>
-            </div>
-          </div>
+        <div className="border-t border-border/60 p-3.5">
           <button
             type="button"
             onClick={handleLogout}

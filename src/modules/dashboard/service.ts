@@ -188,7 +188,7 @@ export async function getDashboardView(userId: string = 'demo-user'): Promise<Da
       title: `${overdueCount} invoice${overdueCount === 1 ? ' is' : 's are'} overdue`,
       reason: 'Send a reminder to keep your cash on schedule.',
       severity: 'warning' as AlertSeverity,
-      actionLabel: 'Draft reminder',
+      actionLabel: 'View overdue invoices',
       actionHref: '/invoices?status=overdue',
     });
   }
@@ -200,7 +200,7 @@ export async function getDashboardView(userId: string = 'demo-user'): Promise<Da
       reason: 'These balances are the hardest to recover. Chase them first.',
       severity: 'critical' as AlertSeverity,
       actionLabel: 'Plan chase',
-      actionHref: '/dashboard',
+      actionHref: '/#chase-priority',
     });
   }
 
@@ -211,7 +211,7 @@ export async function getDashboardView(userId: string = 'demo-user'): Promise<Da
       reason: 'Your opening cash is under the configured buffer. Expected receipts this week help close the gap.',
       severity: 'warning' as AlertSeverity,
       actionLabel: 'See forecast',
-      actionHref: '/forecast',
+      actionHref: '/cash-forecast',
     });
   }
 

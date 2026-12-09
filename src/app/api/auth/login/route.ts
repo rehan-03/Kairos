@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { createSessionToken, setSessionCookie } from '@/lib/auth';
 import { verifyPassword } from '@/lib/password';
+import { canAccessWorkspace } from '@/lib/workspace-access';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,19 +25,8 @@ export async function POST(request: Request) {
       select: { id: true, email: true, name: true, passwordHash: true },
     });
 
-    if (!user) {
+    if (!user || !user.passwordHash || !canAccessWorkspace(user.id) || !verifyPassword(password, user.passwordHash)) {
       return NextResponse.json({ error: 'Invalid email or password.' }, { status: 401 });
-    }
-
-    // If the user has a stored password hash, verify it
-    if (user.passwordHash) {
-      const isValid = verifyPassword(password, user.passwordHash);
-      if (!isValid) {
-        return NextResponse.json({ error: 'Invalid email or password.' }, { status: 401 });
-      }
-    } else if (user.email !== 'demo@example.com') {
-      // Non-demo user without a password hash
-      return NextResponse.json({ error: 'Password not set for this account. Please sign up or contact support.' }, { status: 401 });
     }
 
     const token = await createSessionToken(user.id);

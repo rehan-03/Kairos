@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAuthenticatedUserId } from '@/lib/auth';
-import { isReminderError, createReminder } from '@/modules/reminders';
+import { isReminderError, createReminder, listReminders } from '@/modules/reminders';
 
 const TONES = ['friendly', 'firm', 'final'] as const;
 const LANGUAGES = ['english', 'hinglish'] as const;
@@ -14,6 +14,14 @@ function isTone(value: unknown): value is Tone {
 
 function isLanguage(value: unknown): value is Language {
   return typeof value === 'string' && (LANGUAGES as readonly string[]).includes(value);
+}
+
+export async function GET(request: Request, { params }: { params: Promise<{ invoiceId: string }> }) {
+  if (!await getAuthenticatedUserId(request)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  const { invoiceId } = await params;
+  return NextResponse.json({ data: await listReminders({ invoiceId }) });
 }
 
 export async function POST(
@@ -58,7 +66,7 @@ export async function POST(
     return NextResponse.json({ reminder }, { status: 201 });
   } catch (e) {
     if (isReminderError(e)) {
-      return NextResponse.json({ error: e.message }, { status: 400 });
+      return NextResponse.json({ error: e.message }, { status: e.status });
     }
     return NextResponse.json({ error: 'Internal error' }, { status: 500 });
   }

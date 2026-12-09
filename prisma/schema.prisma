@@ -53,6 +53,16 @@ enum ReminderStatus {
   sent
 }
 
+enum WhatsAppDeliveryStatus {
+  pending
+  accepted
+  sent
+  delivered
+  read
+  failed
+  unknown
+}
+
 enum BillRecurrence {
   one_off
   monthly
@@ -138,6 +148,10 @@ model Reminder {
   messageBody String           @map("message_body") @db.Text
   status      ReminderStatus   @default(draft)
   sentAt      DateTime?        @map("sent_at") @db.Timestamp(3)
+
+  whatsappMessageId String? @unique @map("whatsapp_message_id")
+  whatsappDeliveryStatus WhatsAppDeliveryStatus? @map("whatsapp_delivery_status")
+  whatsappMessageBody String? @map("whatsapp_message_body") @db.Text
 
   invoice     Invoice          @relation("InvoiceReminders", fields: [invoiceId], references: [id])
 

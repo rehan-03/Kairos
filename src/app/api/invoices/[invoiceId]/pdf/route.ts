@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAuthenticatedUserId } from '@/lib/auth';
 import { getInvoiceById, InvoiceServiceError } from '@/modules/invoices';
+import { getWorkspaceSettings } from '@/modules/settings';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,7 +11,6 @@ type PdfInvoice = {
   dueDate: string;
   description: string;
   customerName: string;
-  upiId: string;
 };
 
 function readString(value: unknown, fallback = ''): string {
@@ -22,7 +22,7 @@ function readString(value: unknown, fallback = ''): string {
 function readInvoice(value: unknown, fallbackId: string): PdfInvoice | null {
   if (!value || typeof value !== 'object') return null;
   const record = value as Record<string, unknown>;
-  const rawAmount = record.amount;
+  const rawAmount = record.outstandingAmount ?? record.amount;
   const amount = typeof rawAmount === 'number' ? rawAmount : Number(readString(rawAmount, 'NaN'));
   if (!Number.isFinite(amount)) return null;
 
@@ -40,7 +40,6 @@ function readInvoice(value: unknown, fallbackId: string): PdfInvoice | null {
     dueDate,
     description: readString(record.description, 'Invoice'),
     customerName: readString(record.customerName, ''),
-    upiId: readString(record.upiId, ''),
   };
 }
 
@@ -112,7 +111,7 @@ export async function GET(
   const { invoiceId } = await params;
 
   try {
-    const found = await getInvoiceById(invoiceId);
+    const [found, settings] = await Promise.all([getInvoiceById(invoiceId), getWorkspaceSettings()]);
     if (!found) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
@@ -129,7 +128,7 @@ export async function GET(
       { text: `Description: ${invoice.description}`, size: 12 },
       { text: `Amount due: ${formatRupees(invoice.amount)}`, size: 14 },
       { text: `Due date: ${formatDate(invoice.dueDate)}`, size: 12 },
-      { text: `Pay via UPI ID: ${invoice.upiId || 'Not set'}`, size: 12 },
+      { text: `Pay via UPI ID: ${settings.upiId || 'Not set'}`, size: 12 },
     ]);
 
     return new Response(new Uint8Array(pdf), {
@@ -142,7 +141,7 @@ export async function GET(
     });
   } catch (e) {
     if (e instanceof InvoiceServiceError) {
-      return NextResponse.json({ error: 'Invoice could not be loaded' }, { status: 500 });
+      return NextResponse.json({ error: e.message }, { status: e.status });
     }
     return NextResponse.json({ error: 'Internal error' }, { status: 500 });
   }

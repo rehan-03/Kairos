@@ -577,6 +577,7 @@ const __NEXEN_MOCK_ROUTES__: Array<[string, RegExp, (p: string[], body: any) => 
   ["GET", /^\/api\/bills$/, (p, body) => __mockRows("bills")],
   ["POST", /^\/api\/bills$/, (p, body) => __sampleInsert("bills", body)],
   ["POST", /^\/api\/invoices\/([^\/]+)\/reminders$/, (p, body) => __sampleInsert("reminders", body, { invoiceId: p[0] })],
+  ["GET", /^\/api\/invoices\/([^\/]+)\/reminders$/, (p) => __mockRows("reminders", { invoiceId: p[0] })],
   ["POST", /^\/api\/customers\/([^\/]+)\/archive$/, (p, body) => __mockRow("customers", p[0])],
   ["POST", /^\/api\/invoices\/([^\/]+)\/payments$/, (p, body) => ({ "payment": __sampleInsert("payments", body, { invoiceId: p[0] }), "invoice": __mockRow("invoices", p[0]), "remaining_balance": 3 })],
   ["POST", /^\/api\/reminders\/([^\/]+)\/send$/, (p, body) => ({ "reminder": __mockRow("reminders", p[0]), "whatsapp_url": "#", "message": "Done" })],
@@ -785,7 +786,7 @@ export async function createCustomerArchive(customerId: string, input: Record<st
 export async function createCustomerImport(input: { csv: string }): Promise<{ imported: number; errors: Array<{ row: number; message: string }> }> {
   return http(`/api/customers/import`, { method: 'POST', body: JSON.stringify(input) });
 }
-export async function getInvoices(query?: { status?: 'draft' | 'sent' | 'partial' | 'paid' | 'overdue' }): Promise<Array<{ id: string; customer_name: string; billing_type: string; amount: number; paid_amount: number; remaining_balance: number; status: string; due_date: string }>> {
+export async function getInvoices(query?: { status?: 'draft' | 'sent' | 'partial' | 'paid' | 'overdue' }): Promise<Array<{ id: string; customerId: string; customer_name: string; billing_type: string; amount: number; paid_amount: number; remaining_balance: number; status: string; due_date: string }>> {
   return http(withQuery(`/api/invoices`, query));
 }
 export async function createInvoice(input: Partial<Omit<Invoice, 'createdAt' | 'deletedAt' | 'id' | 'updatedAt'>>): Promise<Invoice> {
@@ -827,7 +828,21 @@ export async function createInvoiceReminder(invoiceId: string, input: Partial<Om
 export async function updateReminder(reminderId: string, input: Partial<Omit<Reminder, 'createdAt' | 'deletedAt' | 'id' | 'updatedAt'>>): Promise<Reminder> {
   return http(`/api/reminders/${reminderId}`, { method: 'PATCH', body: JSON.stringify(input) });
 }
-export async function createReminderSend(reminderId: string, input: Record<string, unknown>): Promise<{ reminder: Reminder; whatsapp_url: string; message: string }> {
+export async function listInvoiceReminders(invoiceId: string): Promise<Reminder[]> {
+  const url = `/api/invoices/${invoiceId}/reminders`;
+  invalidateApiCache(url);
+  return http(url, { cache: 'no-store' });
+}
+export interface WhatsAppReminderPreview { phone: string; body: string }
+export async function getWhatsAppReminderPreview(reminderId: string): Promise<WhatsAppReminderPreview> {
+  const url = `/api/reminders/${reminderId}/whatsapp`;
+  invalidateApiCache(url);
+  return http(url, { cache: 'no-store' });
+}
+export async function sendWhatsAppReminder(reminderId: string, input: WhatsAppReminderPreview & { permissionConfirmed: boolean }): Promise<Reminder> {
+  return http(`/api/reminders/${reminderId}/whatsapp`, { method: 'POST', body: JSON.stringify(input) });
+}
+export async function createReminderSend(reminderId: string, input: Record<string, unknown>): Promise<{ reminder: Reminder; whatsappUrl: string }> {
   return http(`/api/reminders/${reminderId}/send`, { method: 'POST', body: JSON.stringify(input) });
 }
 export async function getBills(query?: { includeArchived?: boolean }): Promise<Bill[]> {
@@ -852,7 +867,8 @@ export async function getWhatIf(query?: { horizon?: '30' | '60' | '90'; change?:
   return http(withQuery(`/api/what-if`, query));
 }
 export async function getSettings(query?: Record<string, string | number | boolean | undefined>): Promise<Setting[]> {
-  return http(withQuery(`/api/settings`, query));
+  const settings = await http<Setting | Setting[]>(withQuery(`/api/settings`, query));
+  return Array.isArray(settings) ? settings : settings ? [settings] : [];
 }
 export async function updateSetting(input: Partial<Omit<Setting, 'createdAt' | 'deletedAt' | 'id' | 'updatedAt'>>): Promise<Setting> {
   return http(`/api/settings`, { method: 'PATCH', body: JSON.stringify(input) });

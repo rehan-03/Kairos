@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from 'jose';
 import { cookies, headers } from 'next/headers';
+import { canAccessWorkspace } from './workspace-access';
 
 export const SESSION_COOKIE_NAME = 'kairos_session';
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
@@ -65,7 +66,7 @@ export async function verifySessionToken(token: string | null | undefined): Prom
       audience: JWT_AUDIENCE,
     });
 
-    if (typeof payload.sub !== 'string' || payload.sub.length === 0) {
+    if (typeof payload.sub !== 'string' || !payload.sub || !canAccessWorkspace(payload.sub)) {
       return null;
     }
 

@@ -1,8 +1,9 @@
 import { createGroqChatCompletion, getGroqApiKey } from '@/lib/ai';
-import { formatINR } from '@/lib/format';
-import { getInvoiceById, markInvoiceReminded } from '@/modules/invoices';
+import { getInvoiceById, InvoiceServiceError } from '@/modules/invoices';
 import { getSettings } from '@/modules/settings';
 import { getCustomerById } from '@/modules/customers';
+import { reminderFigures, hasReminderFigures, type ReminderFigures as Figures } from '@/lib/reminder-facts';
+import { buildWhatsAppLink } from '@/lib/whatsapp';
 import * as repository from './repository';
 import type {
   CreateReminderInput,
@@ -30,8 +31,6 @@ const MSG_EMPTY = 'Please write a message before sending.';
 const MSG_TOO_LONG = 'Your message is too long. Please keep it under 1000 characters.';
 const MSG_FIGURES = 'Your message must include the amount, due date and UPI ID. Please add them back before sending.';
 
-type Figures = { amountText: string; dueDateText: string; upiId: string };
-
 type InvoiceFacts = {
   status: string;
   amount: unknown;
@@ -41,7 +40,7 @@ type InvoiceFacts = {
   archivedAt?: unknown;
 };
 
-function fail(status: number, message: string): never {
+export function fail(status: number, message: string): never {
   throw Object.assign(new Error(message), { status });
 }
 
@@ -58,33 +57,12 @@ export function outstandingOf(invoice: InvoiceFacts): number {
   return toNumber(invoice.outstandingAmount ?? invoice.amount);
 }
 
-function isOpen(invoice: InvoiceFacts): boolean {
-  return invoice.status !== 'paid' && !invoice.archivedAt && outstandingOf(invoice) > 0;
-}
-
-function formatAmount(value: number): string {
-  return formatINR(value);
-}
-
-function formatDueDate(value: string | Date): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'Asia/Kolkata',
-  }).format(new Date(value));
+export function isOpen(invoice: InvoiceFacts): boolean {
+  return ['sent', 'overdue', 'partial'].includes(invoice.status) && !invoice.archivedAt && outstandingOf(invoice) > 0;
 }
 
 function figuresFor(invoice: InvoiceFacts, upiId: string): Figures {
-  return {
-    amountText: formatAmount(outstandingOf(invoice)),
-    dueDateText: formatDueDate(invoice.dueDate),
-    upiId: upiId.trim(),
-  };
-}
-
-function hasAllFigures(text: string, f: Figures): boolean {
-  return text.includes(f.amountText) && text.includes(f.dueDateText) && text.includes(f.upiId);
+  return reminderFigures(outstandingOf(invoice), invoice.dueDate, upiId);
 }
 
 // Re-inserts only the stored figures that the owner's edit removed.
@@ -165,7 +143,7 @@ async function draftWithAi(
       timeoutMs: AI_TIMEOUT_MS,
     });
 
-    if (!text || text.length > MAX_MESSAGE_LENGTH || !hasAllFigures(text, f)) return null;
+    if (!text || text.length > MAX_MESSAGE_LENGTH || !hasReminderFigures(text, f)) return null;
 
     reminderDraftCache.set(cacheKey, { text, timestamp: Date.now() });
     return text;
@@ -188,20 +166,23 @@ async function buildDraft(
   return { body: withFigures(template, figures), source: 'template' };
 }
 
-async function loadInvoice(invoiceId: string) {
-  const invoice = await getInvoiceById(invoiceId);
-  if (!invoice) fail(404, 'Invoice not found');
-  return invoice;
+export async function loadInvoice(invoiceId: string) {
+  try {
+    return await getInvoiceById(invoiceId);
+  } catch (error) {
+    if (error instanceof InvoiceServiceError && /not found/i.test(error.message)) fail(404, 'Invoice not found.');
+    throw error;
+  }
 }
 
-async function loadSettings() {
+export async function loadSettings() {
   const rows = await getSettings();
   const settings = rows[0];
   if (!settings) fail(409, 'Settings are not configured yet.');
   return settings;
 }
 
-async function loadReminder(reminderId: string) {
+export async function loadReminder(reminderId: string) {
   const reminder = await repository.findReminderById(reminderId);
   if (!reminder) fail(404, 'Reminder not found');
   return reminder;
@@ -222,14 +203,8 @@ function validateSendBody(raw: string, f: Figures): string {
   const text = raw.trim();
   if (!text) fail(400, MSG_EMPTY);
   if (text.length > MAX_MESSAGE_LENGTH) fail(400, MSG_TOO_LONG);
-  if (!hasAllFigures(text, f)) fail(400, MSG_FIGURES);
+  if (!hasReminderFigures(text, f)) fail(400, MSG_FIGURES);
   return text;
-}
-
-function buildWhatsAppUrl(phone: string, text: string): string | null {
-  const digits = phone.replace(/\D/g, '');
-  if (!digits) return null;
-  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 
 export async function listReminders(filter: { invoiceId?: string } = {}) {
@@ -244,7 +219,7 @@ export async function createReminder(invoiceId: string, input: CreateReminderInp
   const tone = parseTone(input?.tone);
   const invoice = await loadInvoice(invoiceId);
   if (!isOpen(invoice)) {
-    fail(409, 'This invoice is already paid or archived, so no reminder can be drafted.');
+    fail(409, 'Only an open invoice can receive a reminder.');
   }
   const settings = await loadSettings();
   const language = parseLanguage(input?.language ?? settings.reminderLanguage);
@@ -263,7 +238,7 @@ export async function createReminder(invoiceId: string, input: CreateReminderInp
 
 export async function updateReminder(reminderId: string, input: UpdateReminderInput) {
   const existing = await loadReminder(reminderId);
-  if (existing.status !== 'draft') {
+  if (existing.status !== 'draft' || existing.whatsappDeliveryStatus) {
     fail(409, 'Only draft reminders can be edited.');
   }
   const invoice = await loadInvoice(existing.invoiceId);
@@ -274,12 +249,14 @@ export async function updateReminder(reminderId: string, input: UpdateReminderIn
   const figures = figuresFor(invoice, settings.upiId);
   const messageBody = normaliseEditedBody(input?.messageBody, figures);
 
-  return repository.updateReminderById(reminderId, { messageBody });
+  const updated = await repository.updateUnsentReminder(reminderId, { messageBody });
+  if (!updated) fail(409, 'This reminder has already been submitted.');
+  return updated;
 }
 
 export async function deleteReminder(reminderId: string) {
   const existing = await loadReminder(reminderId);
-  if (existing.status !== 'draft') {
+  if (existing.status !== 'draft' || existing.whatsappDeliveryStatus) {
     fail(409, 'Sent reminders are kept as a record and cannot be deleted.');
   }
   await repository.deleteReminderById(reminderId);
@@ -287,36 +264,18 @@ export async function deleteReminder(reminderId: string) {
 
 export async function sendReminder(reminderId: string, input: SendReminderInput = {}) {
   const reminder = await loadReminder(reminderId);
+  if (reminder.whatsappDeliveryStatus) fail(409, 'This reminder is tracked by WhatsApp.');
   const invoice = await loadInvoice(reminder.invoiceId);
-  if (!isOpen(invoice)) {
-    fail(409, 'This invoice is already paid, so the reminder was not sent.');
-  }
+  if (!isOpen(invoice)) fail(409, 'Only an open invoice can receive a reminder.');
   const settings = await loadSettings();
   const figures = figuresFor(invoice, settings.upiId);
   const messageBody = validateSendBody(reminder.messageBody, figures);
   const channel = parseChannel(input?.channel);
   const sentAt = new Date();
 
-  // A draft is confirmed in place. Re-sending an already-sent reminder logs a new record.
-  const sent =
-    reminder.status === 'draft'
-      ? await repository.updateReminderById(reminderId, { status: 'sent', sentAt, channel, messageBody })
-      : await repository.insertReminder({
-          invoiceId: reminder.invoiceId,
-          tone: reminder.tone,
-          language: reminder.language,
-          draftSource: reminder.draftSource,
-          channel,
-          messageBody,
-          status: 'sent',
-          sentAt,
-        });
-
-  // Invoice status is unchanged. Only the last-chased timestamp is updated.
-  await markInvoiceReminded(reminder.invoiceId, sentAt);
-
-  const customer = await getCustomerById(invoice.customerId);
-  const whatsappUrl = buildWhatsAppUrl(customer?.phone ?? '', messageBody);
-
+  const sent = reminder.status === 'sent' ? reminder : await repository.confirmManualSend(reminderId, reminder.invoiceId, sentAt, channel, reminder.messageBody);
+  if (!sent) fail(409, 'The reminder changed. Reload it before confirming.');
+  const customer = settings.demoSafeWhatsApp ? null : await getCustomerById(invoice.customerId);
+  const whatsappUrl = buildWhatsAppLink(messageBody, customer?.phone);
   return { reminder: sent, whatsappUrl };
 }

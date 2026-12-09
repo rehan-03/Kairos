@@ -34,4 +34,6 @@ export interface Reminder {
   messageBody: string;
   status: ReminderStatus;
   sentAt?: string | null;
+  whatsappDeliveryStatus?: 'pending' | 'accepted' | 'sent' | 'delivered' | 'read' | 'failed' | 'unknown' | null;
+  whatsappMessageBody?: string | null;
 }

@@ -206,7 +206,7 @@ async function refreshInvoiceStatus(invoiceId: string): Promise<void> {
 export async function listInvoices(filter: { status?: InvoiceStatus } = {}): Promise<Invoice[]> {
   const today = startOfToday();
   const [rows, payments, customers] = await Promise.all([
-    repo.findInvoices(filter.status ? { status: filter.status } : {}),
+    repo.findInvoices(),
     repo.findPayments(),
     listCustomers({ includeArchived: true }).catch(() => []),
   ]);
@@ -270,9 +270,10 @@ export async function createInvoice(input: Record<string, unknown>): Promise<Inv
   const amount = parseWholeAmount(rawAmount);
   const today = startOfToday();
   const issueDate = today;
+  const { getWorkspaceSettings } = await import('@/modules/settings');
   const dueDate =
     input.dueDate === undefined || input.dueDate === null || input.dueDate === ''
-      ? addDays(issueDate, DEFAULT_DUE_DAYS)
+      ? addDays(issueDate, (await getWorkspaceSettings()).defaultDueDays ?? DEFAULT_DUE_DAYS)
       : parseDateValue(input.dueDate, 'Enter the date as DD/MM/YYYY.');
   if (dueDate < issueDate) {
     throw new InvoiceServiceError('Due date cannot be before the invoice date.', 400);
@@ -326,6 +327,14 @@ export async function updateInvoice(invoiceId: string, input: Record<string, unk
   });
   if (!updated) throw new InvoiceServiceError('Invoice not found', 404);
   return toInvoice(updated, paid, startOfToday());
+}
+
+export async function confirmInvoiceSent(invoiceId: string): Promise<Invoice> {
+  await loadInvoiceRow(invoiceId);
+  if (!await repo.markDraftInvoiceSent(invoiceId, new Date())) {
+    throw new InvoiceServiceError('Only a draft invoice can be marked as sent.', 409);
+  }
+  return getInvoiceById(invoiceId);
 }
 
 export async function deleteInvoice(invoiceId: string): Promise<void> {
@@ -462,9 +471,9 @@ export async function previewInvoiceGeneration(period: string) {
   const customerIds = customers.map((c) => c.id);
   const alreadyInvoiced = await repo.findInvoicedCustomerIdsForPeriod(period, customerIds);
   const defaultDueDays = settings.defaultDueDays ?? 5;
-  const today = new Date();
+  const today = startOfToday();
   const issueDate = today.toISOString().slice(0, 10);
-  const dueDate = new Date(today.getTime() + defaultDueDays * 86400000).toISOString().slice(0, 10);
+  const dueDate = addDays(today, defaultDueDays).toISOString().slice(0, 10);
 
   const previewRows = customers.map((c) => {
     const isAlreadyInvoiced = alreadyInvoiced.has(c.id);

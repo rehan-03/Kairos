@@ -1,5 +1,3 @@
-import { Wallet, AlertCircle, CalendarClock } from 'lucide-react';
-
 type Amount = number | string;
 
 export interface TotalsCardsProps {
@@ -34,51 +32,19 @@ interface TotalCardProps {
   label: string;
   amount: number;
   note: string;
-  icon: typeof Wallet;
-  variant: 'primary' | 'danger' | 'info';
+  highlight?: boolean;
 }
 
-const VARIANT_CONFIGS = {
-  primary: {
-    iconBg: 'bg-teal-50 text-teal-700 dark:bg-teal-950/40 dark:text-teal-300',
-    borderHighlight: 'border-l-4 border-l-teal-600',
-  },
-  danger: {
-    iconBg: 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300',
-    borderHighlight: 'border-l-4 border-l-rose-600',
-  },
-  info: {
-    iconBg: 'bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300',
-    borderHighlight: 'border-l-4 border-l-sky-600',
-  },
-};
-
-function TotalCard({ label, amount, note, icon: Icon, variant }: TotalCardProps) {
-  const config = VARIANT_CONFIGS[variant];
-
+function TotalCard({ label, amount, note, highlight }: TotalCardProps) {
   return (
-    <div
-      className={`group flex min-w-0 flex-col justify-between rounded-[var(--radius)] border border-border bg-card p-5 text-card-foreground shadow-sm transition-all hover:shadow-md ${config.borderHighlight}`}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          {label}
-        </span>
-        <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${config.iconBg}`}>
-          <Icon className="h-4 w-4" />
-        </div>
-      </div>
-
-      <div className="mt-3">
-        <span className="block break-words text-2xl font-bold tracking-tight text-foreground tabular-nums sm:text-3xl">
+    <div className="min-w-0 px-4 py-3 sm:px-5 sm:py-4">
+      <dt className="text-sm font-medium text-muted-foreground">{label}</dt>
+      <dd className="mt-1">
+        <span className={`block break-words font-mono text-xl font-semibold tracking-tight tabular-nums sm:text-2xl ${highlight && amount > 0 ? 'text-destructive' : 'text-foreground'}`}>
           {currency.format(amount)}
         </span>
-      </div>
-
-      <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-        <span className="inline-block h-1.5 w-1.5 rounded-full bg-muted-foreground/60"></span>
-        <span>{note}</span>
-      </div>
+        <span className="text-xs text-muted-foreground">{note}</span>
+      </dd>
     </div>
   );
 }
@@ -96,29 +62,24 @@ export default function TotalsCards(props: TotalsCardsProps) {
 
   return (
     <section data-nexen-component="nx_components_TotalsCards" aria-label="Totals" className="flex flex-col gap-3">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <dl className="grid divide-y divide-border rounded-lg border border-border bg-card sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         <TotalCard
           label="Outstanding"
           amount={outstanding}
           note={plural(openCount, 'open invoice', 'open invoices')}
-          icon={Wallet}
-          variant="primary"
         />
         <TotalCard
           label="Overdue"
           amount={overdue}
           note={`${overdueCount} past due`}
-          icon={AlertCircle}
-          variant="danger"
+          highlight
         />
         <TotalCard
           label="Expected this week"
           amount={expectedThisWeek}
-          note={`${expectedCount} due in 7 days`}
-          icon={CalendarClock}
-          variant="info"
+          note={`${expectedCount} expected in 7 days`}
         />
-      </div>
+      </dl>
       {isEmpty ? (
         <div className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
           No open balances right now. New invoices will show up here.

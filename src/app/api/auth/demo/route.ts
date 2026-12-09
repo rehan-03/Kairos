@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { createSessionToken, setSessionCookie } from '@/lib/auth';
+import { workspaceOwnerId } from '@/lib/workspace-access';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,6 +9,9 @@ const DEMO_EMAIL = 'demo@example.com';
 
 /** Starts a session for the seeded demo user. No password is accepted. */
 export async function POST() {
+  if (workspaceOwnerId()) {
+    return NextResponse.json({ error: 'Demo sign-in is closed on this workspace.' }, { status: 403 });
+  }
   try {
     const user = await db.user.findUnique({
       where: { email: DEMO_EMAIL },

@@ -3,6 +3,7 @@ import { getAuthenticatedUserId } from '@/lib/auth';
 import {
   InvoiceServiceError,
   getInvoiceById,
+  listPayments,
   updateInvoice,
   deleteInvoice,
 } from '@/modules/invoices';
@@ -45,7 +46,14 @@ export async function GET(request: Request, { params }: RouteContext) {
     if (!invoice) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
-    return NextResponse.json({ invoice });
+    const payments = await listPayments(invoiceId);
+    return NextResponse.json({
+      invoice,
+      payments,
+      customer_name: (invoice as typeof invoice & { customerName: string }).customerName,
+      paid_amount: Number(invoice.amount) - Number(invoice.outstandingAmount),
+      remaining_balance: invoice.outstandingAmount,
+    });
   } catch (e) {
     return handleError(e);
   }

@@ -64,15 +64,15 @@ export default function ChasePriorityList({ items }: ChasePriorityListProps) {
       className="w-full overflow-hidden rounded-[var(--radius)] border border-border bg-card shadow-sm"
     >
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[42rem] border-collapse text-left text-sm">
-          <thead className="border-b border-border bg-muted/60 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <table className="w-full border-collapse text-left text-sm">
+          <thead className="border-b border-border text-xs font-medium text-muted-foreground">
             <tr>
-              <th scope="col" className="px-4 py-3.5">Customer</th>
-              <th scope="col" className="px-4 py-3.5 text-right">Balance Due</th>
-              <th scope="col" className="px-4 py-3.5">Due date</th>
-              <th scope="col" className="px-4 py-3.5 text-center">Overdue</th>
-              <th scope="col" className="px-4 py-3.5">Last reminder</th>
-              <th scope="col" className="px-4 py-3.5 text-right">Action</th>
+              <th scope="col" className="px-3 py-3">Customer</th>
+              <th scope="col" className="px-2 py-3 text-right sm:px-4">Balance due</th>
+              <th scope="col" className="hidden px-4 py-3 md:table-cell">Due date</th>
+              <th scope="col" className="hidden px-4 py-3 text-center md:table-cell">Timing</th>
+              <th scope="col" className="hidden px-4 py-3 xl:table-cell">Last reminder</th>
+              <th scope="col" className="px-3 py-3 text-right"><span className="sr-only">Action</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -82,6 +82,8 @@ export default function ChasePriorityList({ items }: ChasePriorityListProps) {
               const amount = item.amount ?? item.remainingBalance ?? item.remaining_balance ?? 0;
               const dueDate = item.dueDate ?? item.due_date ?? '';
               const daysOverdue = item.daysOverdue ?? item.days_overdue ?? 0;
+              const timing = daysOverdue > 0 ? `${daysOverdue}d late` : 'Upcoming';
+              const timingColor = daysOverdue > 0 ? 'text-destructive' : 'text-muted-foreground';
               const lastReminderAt = item.lastReminderAt ?? item.last_reminder_at ?? null;
               const initials = getInitials(customerName);
 
@@ -90,45 +92,45 @@ export default function ChasePriorityList({ items }: ChasePriorityListProps) {
                   key={invoiceId}
                   className="group transition-colors hover:bg-muted/40"
                 >
-                  <td className="px-4 py-3.5">
+                  <td className="px-3 py-3">
                     <div className="flex items-center gap-2.5">
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-100 text-teal-800 text-xs font-bold dark:bg-teal-900/40 dark:text-teal-300">
+                      <div className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground sm:flex">
                         {initials}
                       </div>
                       <div className="min-w-0">
-                        <div className="font-semibold text-foreground truncate max-w-[14rem]">
+                        <div className="max-w-56 break-words font-medium text-foreground">
                           {customerName}
                         </div>
                         {item.contactName ? (
-                          <div className="text-xs text-muted-foreground truncate max-w-[14rem]">
+                          <div className="hidden max-w-56 truncate text-xs text-muted-foreground md:block">
                             {item.contactName}
                           </div>
                         ) : null}
+                        <div className={`text-xs md:hidden ${timingColor}`}>{timing}</div>
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-3.5 text-right font-bold tabular-nums text-foreground">
+                  <td className="whitespace-nowrap px-2 py-3 text-right font-mono text-sm font-semibold tabular-nums text-foreground sm:px-4">
                     {formatAmount(amount)}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3.5 text-xs text-muted-foreground">
+                  <td className="hidden whitespace-nowrap px-4 py-3 text-xs text-muted-foreground md:table-cell">
                     {formatDate(dueDate)}
                   </td>
-                  <td className="px-4 py-3.5 text-center">
-                    <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-xs font-bold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
-                      {daysOverdue}d late
-                    </span>
+                  <td className="hidden px-4 py-3 text-center md:table-cell">
+                    <span className={`text-xs font-medium ${timingColor}`}>{timing}</span>
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3.5 text-xs text-muted-foreground">
+                  <td className="hidden whitespace-nowrap px-4 py-3 text-xs text-muted-foreground xl:table-cell">
                     {formatDate(lastReminderAt)}
                   </td>
-                  <td className="px-4 py-3.5 text-right">
+                  <td className="px-3 py-3 text-right">
                     <Link
                       href={`/reminder-draft?invoice=${invoiceId}`}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary/10 px-3 text-xs font-semibold text-primary transition-all hover:bg-primary hover:text-primary-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      aria-label={`Draft reminder for ${customerName}`}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       <BellRing className="h-3.5 w-3.5" />
-                      <span>Draft reminder</span>
-                      <ArrowRight className="h-3 w-3 opacity-70 group-hover:translate-x-0.5 transition-transform" />
+                      <span>Draft<span className="hidden sm:inline"> reminder</span></span>
+                      <ArrowRight className="hidden h-3 w-3 opacity-70 sm:block" aria-hidden="true" />
                     </Link>
                   </td>
                 </tr>

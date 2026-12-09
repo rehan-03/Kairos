@@ -20,6 +20,11 @@ export default function InvoicesPage() {
   const [attempt, setAttempt] = useState<number>(0);
 
   useEffect(() => {
+    const status = new URLSearchParams(window.location.search).get('status');
+    if (status === 'overdue') setFilter(status);
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     setError(null);
     setErrorStatus(null);

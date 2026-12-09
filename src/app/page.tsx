@@ -88,7 +88,7 @@ export default function HomePage() {
     <div className="w-full">
       <PageHeader
         title="Who Owes Me"
-        subtitle="Track tutor receivables, send WhatsApp/UPI payment reminders, and see cash gaps before rent day."
+        subtitle="Track unpaid fees and see cash gaps before rent day."
         action={headerAction}
       />
 
@@ -110,7 +110,7 @@ export default function HomePage() {
         {!isLoading && !error && (
           <div className="space-y-6">
             {/* Key Metric Totals */}
-          <section className="ui-section rounded-xl border border-border bg-card/40 p-4 sm:p-5">
+          <div>
             <TotalsCards
               outstanding={rawData?.outstanding_total ?? totals?.outstanding ?? 0}
               overdue={rawData?.overdue_total ?? totals?.overdue ?? 0}
@@ -119,6 +119,14 @@ export default function HomePage() {
               overdueCount={rawData?.overdue_count ?? totals?.overdueCount ?? chaseCount}
               expectedCount={rawData?.expected_count ?? totals?.expectedCount ?? 0}
             />
+          </div>
+
+          <section id="chase-priority">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-foreground">Chase priority</h2>
+              <Link href="/cash-forecast" className="text-sm font-medium text-muted-foreground underline-offset-4 hover:underline">View cash forecast</Link>
+            </div>
+            <ChasePriorityList items={chaseItems} />
           </section>
 
           {/* Aging Distribution */}
@@ -170,15 +178,6 @@ export default function HomePage() {
                 })
               )}
             </div>
-          </section>
-
-          {/* Chase Priority List */}
-          <section data-nexen-component="nx_app_page" className="ui-section rounded-xl border border-border bg-card/40 p-4 sm:p-5">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-foreground">Chase priority</h2>
-              <span className="text-xs text-muted-foreground">Students to contact today</span>
-            </div>
-            <ChasePriorityList items={chaseItems} />
           </section>
 
           {/* Main Features / Quick Navigation */}

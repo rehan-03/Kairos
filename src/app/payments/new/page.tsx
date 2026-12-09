@@ -43,15 +43,12 @@ export default function RecordPaymentPage() {
     setLoadErrorStatus(null);
     try {
       const all = await getInvoices();
-      const list = Array.isArray(all) ? all : (all as any)?.invoices ?? [];
-      const open = list
-        .filter((i: any) => i && typeof i === 'object')
-        .filter((i: any) => Number(i.remaining_balance ?? i.outstandingAmount ?? i.amount ?? 0) > 0);
-      setInvoices(open as unknown as OpenInvoiceOption[]);
+      const open = all.filter((invoice) => ['sent', 'partial', 'overdue'].includes(invoice.status) && invoice.remaining_balance > 0);
+      setInvoices(open);
 
       const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
       const preferred = params?.get('invoiceId') || params?.get('invoice') || null;
-      if (preferred) {
+      if (preferred && open.some((invoice) => invoice.id === preferred)) {
         setSelectedId(preferred);
       } else if (open.length > 0) {
         setSelectedId(open[0].id);

@@ -41,8 +41,8 @@ export default function GenerateInvoicesPage() {
 
   async function handleConfirm() {
     try {
-      await confirmGenerate();
-      router.push('/invoices');
+      const result = await confirmGenerate();
+      if (result?.created.length) router.push('/invoices');
     } catch {
       // Failure is surfaced through the hook's error state above the list.
     }

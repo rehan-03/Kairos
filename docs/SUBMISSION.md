@@ -10,9 +10,7 @@ Kairos is a back office for solo service businesses that turns unpaid fees into 
 
 ## 3. Description
 
-Kairos is a back office for solo service businesses, such as a home tutor or a studio owner who bills monthly fees. It keeps customers, invoices, payments, and bills in one place. Customers can be added by hand or imported from a CSV file. Each invoice has a UPI QR code, and each overdue invoice can become a reminder draft in a friendly, firm, or final tone, in English or Hinglish. The draft opens as a ready-to-send WhatsApp message, but the owner sends it; Kairos does not. A 30-day cash forecast projects cash from opening cash, expected receipts, and bills, and a what-if scenario shows how that forecast changes under a different assumption. The seeded demo has five overdue tuition invoices totalling Rs 11,500, so a reviewer can explore the flow without entering data. It is built with Next.js, Prisma, and PostgreSQL on Supabase, and deployed on Vercel.
-
-Word count of this section: 148.
+Kairos helps solo service businesses, such as tutors and studio owners, track unpaid fees and see cash gaps before rent day. The collections queue leads to an editable WhatsApp reminder with the balance, due date, and UPI ID from the invoice. Owners can share the draft manually or, in a configured private workspace, send an approved WhatsApp Business template and track delivery. Each unpaid invoice has a UPI QR for the current balance, which updates after a payment is recorded. The 30-, 60-, and 90-day cash forecasts use opening cash, expected receipts, and bills. A what-if scenario shows how a delay can change the projected cash cushion. The seeded demo starts with five overdue tuition invoices totalling ₹11,500. Kairos uses Next.js, Prisma, and PostgreSQL.
 
 ## 4. The problem and the user
 
@@ -31,15 +29,20 @@ Today these users run the business in a notebook, a spreadsheet, and a chat app.
 - **Customers:** add customers by hand, or import a CSV file.
 - **Invoices:** create invoices directly, or generate them from each customer's billing settings.
 - **UPI QR:** each invoice has a UPI QR code for the customer to pay.
-- **Prefilled WhatsApp messages:** a reminder opens as a ready-to-send message. On a phone, WhatsApp opens with the text filled in. On a desktop, the text is copied and the owner pastes it into WhatsApp. The app does not send it.
+- **WhatsApp messages:** open or copy a prefilled draft, then confirm the manual send. A configured private workspace supports template sends and delivery tracking.
 - **Reminders with tone:** drafts in a friendly, firm, or final tone, in English or Hinglish. Drafts come from a template, or from an AI model when an AI key is set.
 - **Bills:** track one-off and monthly bills with due dates.
-- **30-day cash forecast:** projects cash from opening cash, expected receipts, and bills.
+- **Cash forecast:** projects cash from opening cash, expected receipts, and bills over 30, 60, or 90 days.
 - **What-if scenario:** shows how the forecast changes under a different assumption.
 - **Payments:** record a payment against an invoice (UPI, cash, or other).
 - **Demo sign-in:** "Continue as demo" starts a session for the seeded demo user with no password.
 
-Known limits: the 60-day and 90-day forecast views are shown as "coming soon" and are disabled. The free database may pause after inactivity, so the first request can be slow.
+### Finalist demo
+
+1. **Collections.** Use the first overdue invoice in the chase queue to show the balance, due date, and who to follow up with.
+2. **WhatsApp.** Draft a friendly message, edit and save it, then show the demo-safe WhatsApp link or copy the draft. The owner can confirm a manual send. A private workspace with Meta credentials can send an approved template and show delivery in the same history.
+3. **Payment.** Record a partial payment and return to the invoice to show the revised balance, payment history, and UPI QR code.
+4. **Cash runway.** Compare the 30-, 60-, and 90-day horizons, then use the late-payers preset to show how delayed tuition can change the projected cash cushion.
 
 ## 6. How Codebenders was used
 

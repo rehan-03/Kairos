@@ -34,7 +34,7 @@ export default function InvoiceActionBar({
 
   const canSend = status === 'draft';
   const canRecordPayment =
-    (status === 'sent' || status === 'partial') && outstandingAmount > 0;
+    Boolean(onRecordPayment) && (status === 'sent' || status === 'partial' || status === 'overdue') && outstandingAmount > 0;
   const pdfHref = `/api/invoices/${currentInvoiceId}/pdf`;
 
   async function handleSend() {
@@ -79,12 +79,12 @@ export default function InvoiceActionBar({
               {busy ? (
                 <>
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>Sending…</span>
+                  <span>Saving…</span>
                 </>
               ) : (
                 <>
                   <Send className="h-3.5 w-3.5" />
-                  <span>Send invoice</span>
+                  <span>Mark invoice as sent</span>
                 </>
               )}
             </button>

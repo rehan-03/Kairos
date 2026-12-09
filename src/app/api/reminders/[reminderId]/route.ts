@@ -43,7 +43,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
     if (isReminderError(e)) {
       return NextResponse.json(
         { error: errorMessage(e, 'Invalid request') },
-        { status: 400 },
+        { status: e.status },
       );
     }
     return NextResponse.json({ error: 'Internal error' }, { status: 500 });
@@ -108,7 +108,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     if (isReminderError(e)) {
       return NextResponse.json(
         { error: errorMessage(e, 'Invalid request') },
-        { status: 400 },
+        { status: e.status },
       );
     }
     return NextResponse.json({ error: 'Internal error' }, { status: 500 });

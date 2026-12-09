@@ -1,8 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { buildWhatsAppLink } from './whatsapp';
+import { buildWhatsAppLink, normalizeWhatsAppPhone } from './whatsapp';
 
 describe('buildWhatsAppLink', () => {
   const SAMPLE_MESSAGE = 'Hello, your payment of ₹5,000 is due.\nPlease pay via UPI.';
+
+  it('accepts explicit international and stored Indian country codes', () => {
+    expect(normalizeWhatsAppPhone('919822015367')).toBe('919822015367');
+    expect(normalizeWhatsAppPhone('+44 (7700) 900-123')).toBe('447700900123');
+    expect(normalizeWhatsAppPhone('+91 1234567890')).toBeNull();
+    expect(normalizeWhatsAppPhone('9822015367 ext 2')).toBeNull();
+  });
 
   it('correctly encodes rupee symbol (₹) and newlines in message text', () => {
     const link = buildWhatsAppLink(SAMPLE_MESSAGE, '9822015367');

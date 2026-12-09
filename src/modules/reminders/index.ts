@@ -2,3 +2,4 @@
 // private: other code imports from '@/modules/reminders' and nothing deeper.
 export * from './service';
 export * from './types';
+export { applyWhatsAppStatus, previewWhatsAppReminder, sendWhatsAppReminder } from './whatsapp';

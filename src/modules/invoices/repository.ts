@@ -118,6 +118,14 @@ export async function updateInvoiceRow(
   }
 }
 
+export async function markDraftInvoiceSent(id: string, sentAt: Date): Promise<boolean> {
+  const result = await db.invoice.updateMany({
+    where: { id, status: 'draft', sentAt: null },
+    data: { status: 'sent', sentAt },
+  });
+  return result.count > 0;
+}
+
 /**
  * Deletes an invoice row. Returns the deleted row, or null when it did not exist.
  * Callers are responsible for enforcing the draft-with-no-activity rule.

@@ -12,6 +12,7 @@ export interface ReminderDraftEditorProps {
   dueDate: string;
   upiId: string;
   onSaved?: (messageBody: string) => void;
+  onDirty?: (dirty: boolean) => void;
 }
 
 export default function ReminderDraftEditor({
@@ -21,6 +22,7 @@ export default function ReminderDraftEditor({
   dueDate,
   upiId,
   onSaved,
+  onDirty,
 }: ReminderDraftEditorProps) {
   const [body, setBody] = useState<string>(initialBody ?? '');
   const [savedBody, setSavedBody] = useState<string>(initialBody ?? '');
@@ -54,10 +56,12 @@ export default function ReminderDraftEditor({
 
     setIsSaving(true);
     try {
-      await updateReminder(reminderId, { messageBody: body });
-      setSavedBody(body);
+      const saved = await updateReminder(reminderId, { messageBody: body });
+      setBody(saved.messageBody);
+      setSavedBody(saved.messageBody);
       setJustSaved(true);
-      onSaved?.(body);
+      onSaved?.(saved.messageBody);
+      onDirty?.(false);
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -71,12 +75,14 @@ export default function ReminderDraftEditor({
 
   function handleRevert() {
     setBody(savedBody);
+    onDirty?.(false);
     setError(null);
     setJustSaved(false);
   }
 
   function handleChange(value: string) {
     setBody(value);
+    onDirty?.(value !== savedBody);
     setJustSaved(false);
     if (error) setError(null);
   }
@@ -84,7 +90,7 @@ export default function ReminderDraftEditor({
   return (
     <form data-nexen-component="nx_components_ReminderDraftEditor"
       onSubmit={handleSave}
-      className="w-full min-w-0 rounded-[var(--radius)] border border-border bg-card p-4 shadow-sm"
+      className="w-full min-w-0 space-y-1"
     >
       <label
         htmlFor={`reminder-body-${reminderId}`}
@@ -97,7 +103,8 @@ export default function ReminderDraftEditor({
         id={`reminder-body-${reminderId}`}
         value={body}
         onChange={(event) => handleChange(event.target.value)}
-        rows={8}
+        rows={5}
+        disabled={isSaving}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `reminder-error-${reminderId}` : `reminder-hint-${reminderId}`}
         className="block w-full min-w-0 resize-y rounded-[var(--radius)] border border-input bg-background p-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"

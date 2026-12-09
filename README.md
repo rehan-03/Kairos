@@ -31,12 +31,11 @@ Solo service operators—tutors, coaches, freelance studio owners, and independe
 - **Dynamic UPI QR Code**: Each invoice generates a zero-fee Bharat UPI QR code based on the workspace VPA/UPI ID and the exact outstanding balance.
 - **Invoice PDF Export**: Downloadable invoice receipts (`/api/invoices/:id/pdf`).
 
-### 4. Smart WhatsApp Payment Recovery (`/reminder-draft`)
-- **Deterministic Number Consistency**: The numbers (amount, due date, UPI ID) come directly from verified records, while wording is tailored to the context.
-- **Adaptive Tone Selection**: Choose from **Friendly**, **Firm**, or **Final** notice tones in **English** or **Hinglish**.
-- **Synchronous WhatsApp Web & App Dispatch**: Opens `https://wa.me/` synchronously to bypass browser popup blockers.
-- **Demo-Safe Mode**: A dedicated setting (`demoSafeWhatsApp`) ensures synthetic or seeded test numbers are never accidentally messaged during demos or staging evaluations.
-- **Clipboard Fallback & Delivery Logging**: Copy messages directly to the clipboard if the browser restricts URL schemes, and mark reminders as sent to update dashboard chase timelines.
+### 4. WhatsApp Payment Recovery (`/reminder-draft`)
+- Draft editable reminders in English or Hinglish and review the outstanding balance, due date, and UPI ID before sharing.
+- Open a prefilled WhatsApp conversation or copy the message. Mark it sent after sending in WhatsApp to update the chase queue.
+- In an owner-only workspace, preview and send a Meta-approved template and track its delivery in reminder history.
+- Demo-safe mode omits the recipient and blocks Cloud API sends.
 
 ### 5. Payments & Receipts (`/payments/new`)
 - **Multi-Method Recording**: Log payments via UPI, Cash, or Bank Transfer against open invoices.
@@ -47,7 +46,7 @@ Solo service operators—tutors, coaches, freelance studio owners, and independe
 - **Cash Flow Integration**: Every scheduled outflow directly impacts daily runway projections.
 
 ### 7. Deterministic Cash Forecast (`/cash-forecast`)
-- **Rolling 30-Day Runway**: Combines starting bank balance, expected client receipts (adjusted by typical delay days), and upcoming bill dates.
+- **30-, 60-, and 90-day runway** combines starting bank balance, expected client receipts adjusted by typical delay, and upcoming bill dates.
 - **At-Risk Inflow Identification**: Flags receivables that may arrive too late to cover near-term obligations.
 - **Lowest Balance & Shortfall Alerts**: Pinpoints the exact calendar date when cash reserves drop to their lowest point.
 
@@ -166,11 +165,11 @@ Generate the Prisma Client, push schema definitions to the database, and seed th
 # Generate Prisma Client
 npx prisma generate
 
-# Push schema directly to database
-npx prisma db push
+# Apply the tracked migrations to a new database or a database already managed by Prisma Migrate
+npx prisma migrate deploy
 
-# (Optional) Run the automated bootstrap script
-node scripts/setup-db.mjs
+# Optional for a separate demo database
+npx tsx prisma/seed.ts
 ```
 
 ### 4. Run the Development Server
@@ -198,6 +197,21 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 > Never commit `.env` or expose production credentials in version control.
 
 ---
+
+## Connect WhatsApp Business
+
+1. Use a private Kairos deployment and database. Create a password-backed owner account in a local instance and set `KAIROS_OWNER_ID` to its `users.id` value before exposing that database. With this setting, Kairos only accepts that account and closes demo sign-in, sign-up, and demo reset. Keep the public judging demo on its own database with demo-safe mode on.
+2. In Meta, add a WhatsApp Business phone number and create an approved utility template with three positional body parameters. Use this exact body so the preview matches what recipients see.
+
+   ```text
+   Hello, this is a reminder that your payment of {{1}} was due on {{2}}. Please pay via UPI to {{3}}. Thank you.
+   ```
+
+3. Set the `WHATSAPP_` variables from `.env.example` in the private deployment. Use the sender's **phone number ID**, the approved template name and language, and an access token with `whatsapp_business_messaging`. Configure the app secret and generate a separate webhook verify token. [Meta Cloud API](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview/)
+4. Set the Meta callback to your public HTTPS `/api/whatsapp/webhook` endpoint, verify it with the same verify token, and subscribe to the `messages` field for your WhatsApp Business Account. Kairos validates webhook signatures and tracks accepted, sent, delivered, read, failed, and unconfirmed states. [Meta webhook setup](https://developers.facebook.com/docs/graph-api/webhooks/getting-started/)
+5. In the private workspace, set your UPI ID and turn off demo-safe mode. Use a verified test recipient for the first send. In **Payment reminders**, generate a draft, select **Review WhatsApp Business message**, and confirm the customer agreed to receive reminders. Use **Refresh reminder status** to pick up delivery events.
+
+For existing databases initialized via `prisma db push`, follow the same schema update workflow with `npx prisma db push` after reviewing the schema diff. Use `prisma migrate deploy` for databases with tracked migrations.
 
 ## Usage Instructions
 
@@ -250,8 +264,8 @@ Kairos is optimized for one-click deployment on [Vercel](https://vercel.com):
    - Set `DATABASE_URL` to your hosted PostgreSQL / Supabase connection pooler string (port `6543` with `?pgbouncer=true`).
    - Set `AUTH_SECRET` to a cryptographically secure random string.
    - Set optional LLM keys (`GROQ_API_KEY` / `ANTHROPIC_API_KEY`) if AI-generated reminder wording is required.
-4. **Deploy & Synchronize**:
-   - Once deployed, execute `npx prisma db push` against the hosted database to ensure all indexes and tables are synchronized.
+4. **Deploy**:
+   - Initialize a new database using `npx prisma migrate deploy` before its first deployment. The Vercel production build applies the existing workspace and WhatsApp delivery upgrades to an initialized database before publishing the app.
 
 ---
 

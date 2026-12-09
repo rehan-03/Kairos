@@ -2,15 +2,16 @@
 
 import { use, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import PageHeader from '@/components/PageHeader';
 import ErrorCard from '@/components/ErrorCard';
 import InvoiceAmountSummary from '@/components/InvoiceAmountSummary';
 import PaymentsList from '@/components/PaymentsList';
 import InvoiceActionBar from '@/components/InvoiceActionBar';
-import WhatsAppSendButton from '@/components/WhatsAppSendButton';
+import { buildWhatsAppLink } from '@/lib/whatsapp';
+import { reminderFigures } from '@/lib/reminder-facts';
 import {
   ApiError,
-  createInvoiceSend,
   getCustomerById,
   getInvoiceById,
   getSettings,
@@ -79,7 +80,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
         remaining_balance: outstanding,
         payments,
       });
-      setPhone(customerPhone);
+      setPhone(settings[0]?.demoSafeWhatsApp === false ? customerPhone : '');
       setUpiId(settings[0]?.upiId ?? '');
       setError(null);
     } catch (e) {
@@ -97,18 +98,6 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
   useEffect(() => {
     void load();
   }, [load]);
-
-  const markSent = async () => {
-    if (detail?.invoice.status === 'draft') {
-      try {
-        await createInvoiceSend(invoiceId, {});
-      } catch (e) {
-        setError(e instanceof ApiError ? e.message : 'Could not mark this invoice as sent.');
-        return;
-      }
-    }
-    await load();
-  };
 
   if (isLoading && !detail) {
     return (
@@ -142,7 +131,8 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
   const isPaid = detail.remaining_balance <= 0;
   const rawDate = invoice.dueDate || (invoice as any).due_date;
   const dueText = rawDate ? new Date(rawDate).toLocaleDateString('en-IN') : '—';
-  const message = `Invoice for ${detail.customer_name}: ₹${invoice.amount} due ${dueText}. Pay by UPI to ${upiId}.`;
+  const figures = rawDate ? reminderFigures(detail.remaining_balance, rawDate, upiId) : null;
+  const message = figures ? `Invoice for ${detail.customer_name}: ${figures.amountText} due ${figures.dueDateText}. Pay by UPI to ${figures.upiId}.` : '';
 
   const headerAction = (
     <Link
@@ -180,26 +170,23 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
           amount={Number(invoice.amount)}
           paid={detail.paid_amount}
           balance={detail.remaining_balance}
-          recordPaymentHref={`/payments/new?invoiceId=${invoiceId}`}
+          recordPaymentHref={invoice.status === 'draft' ? undefined : `/payments/new?invoiceId=${invoiceId}`}
         />
 
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
           {/* UPI QR & WhatsApp Dispatch */}
           <div className="flex flex-col items-center justify-center gap-3.5 rounded-xl border border-border bg-card p-5 shadow-sm">
             <h3 className="text-sm font-semibold text-foreground self-start">UPI QR Code</h3>
-            <img
+            {!isPaid && upiId ? <Image
               src={`/api/invoices/${invoiceId}/upi-qr`}
               alt="UPI QR for the outstanding amount"
               className="h-44 w-44 rounded-lg border border-border object-contain p-2 bg-white"
-            />
-            <WhatsAppSendButton
-              phone={phone}
-              message={message}
-              label="Send on WhatsApp"
-              disabled={isPaid}
-              className="w-full"
-              onSent={() => void markSent()}
-            />
+              width={176} height={176} unoptimized
+            /> : <p className="text-sm text-muted-foreground">{isPaid ? 'Paid in full.' : 'Add a UPI ID in Settings to generate a QR code.'}</p>}
+            {!isPaid && upiId && message && <a href={buildWhatsAppLink(message, phone)} target="_blank" rel="noopener noreferrer"
+              className="rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted">Open invoice in WhatsApp</a>}
+            {!isPaid && invoice.status !== 'draft' && <Link href={`/reminder-draft?invoice=${invoiceId}`}
+              className="text-sm text-primary underline-offset-4 hover:underline">Draft payment reminder</Link>}
           </div>
 
           {/* Payment History */}

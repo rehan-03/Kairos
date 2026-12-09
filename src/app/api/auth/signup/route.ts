@@ -2,12 +2,16 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { createSessionToken, setSessionCookie } from '@/lib/auth';
 import { hashPassword } from '@/lib/password';
+import { workspaceOwnerId } from '@/lib/workspace-access';
 
 export const dynamic = 'force-dynamic';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(request: Request) {
+  if (workspaceOwnerId()) {
+    return NextResponse.json({ error: 'Sign-up is closed on this workspace.' }, { status: 403 });
+  }
   try {
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== 'object') {
