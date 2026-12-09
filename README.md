@@ -265,7 +265,7 @@ Kairos is optimized for one-click deployment on [Vercel](https://vercel.com):
    - Set `AUTH_SECRET` to a cryptographically secure random string.
    - Set optional LLM keys (`GROQ_API_KEY` / `ANTHROPIC_API_KEY`) if AI-generated reminder wording is required.
 4. **Deploy**:
-   - Initialize a new database using `npx prisma migrate deploy` before its first deployment. The Vercel production build applies the existing workspace and WhatsApp delivery upgrades to an initialized database before publishing the app.
+   - Initialize a new database using `npx prisma migrate deploy` before its first deployment. Apply schema upgrades before deploying code that depends on them. For a database initialized with `prisma db push`, the existing workspace and WhatsApp SQL upgrades can also be applied directly in the Supabase SQL editor.
 
 ---
 
