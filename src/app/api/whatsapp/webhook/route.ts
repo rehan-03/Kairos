@@ -2,13 +2,16 @@ import { getWhatsAppCloudConfig, isValidWhatsAppSignature, readWhatsAppStatuses 
 import { applyWhatsAppStatus } from '@/modules/reminders';
 
 export function GET(request: Request) {
-  const config = getWhatsAppCloudConfig();
+  const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN?.trim();
+  if (!verifyToken) {
+    return new Response('Set WHATSAPP_VERIFY_TOKEN for this deployment.', { status: 503 });
+  }
   const query = new URL(request.url).searchParams;
   const challenge = query.get('hub.challenge');
-  if (!config || query.get('hub.mode') !== 'subscribe' || query.get('hub.verify_token') !== config.verifyToken || !challenge) {
+  if (query.get('hub.mode') !== 'subscribe' || query.get('hub.verify_token') !== verifyToken || !challenge) {
     return new Response(null, { status: 403 });
   }
-  return new Response(challenge);
+  return new Response(challenge, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function POST(request: Request) {
