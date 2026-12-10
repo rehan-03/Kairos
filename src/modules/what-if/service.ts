@@ -141,7 +141,8 @@ function rankLatestPayers(input: ForecastInput): string[] {
   const byOverdue = Array.from(input.overdueDaysByCustomer.entries())
     .sort((a, b) => b[1] - a[1])
     .map(([id]) => id);
-  return Array.from(new Set([...byTypicalDelay, ...byOverdue]))
+  const byOpenInflows = input.inflows.map((inflow) => inflow.customerId);
+  return Array.from(new Set([...byTypicalDelay, ...byOverdue, ...byOpenInflows]))
     .filter((id) => input.activeCustomerIds.has(id))
     .slice(0, PRESET_PAYER_COUNT);
 }

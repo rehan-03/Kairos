@@ -1,9 +1,13 @@
 import type { ReactNode } from 'react';
 
 export type ScenarioSummary = {
-  lowestBalance: number;
-  lowestBalanceDate: string | null;
-  firstShortfallDate: string | null;
+  lowestBalance?: number;
+  lowest_balance?: number;
+  lowestBalanceDate?: string | null;
+  lowest_balance_date?: string | null;
+  firstShortfallDate?: string | null;
+  firstBelowBufferDate?: string | null;
+  first_below_buffer_date?: string | null;
 };
 
 type Props = {
@@ -11,6 +15,7 @@ type Props = {
   scenario?: ScenarioSummary | null;
   changeInLowestBalance?: number | null;
   changeInFirstShortfallDays?: number | null;
+  isRunning?: boolean;
 };
 
 type Row = {
@@ -44,9 +49,9 @@ function parseDate(iso: string | null | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-function formatDate(iso: string | null | undefined): string {
+function formatDate(iso: string | null | undefined, emptyText = 'No shortfall'): string {
   const d = parseDate(iso);
-  return d ? dateFormat.format(d) : 'No shortfall';
+  return d ? dateFormat.format(d) : emptyText;
 }
 
 function signed(value: number, suffix = ''): string {
@@ -55,7 +60,15 @@ function signed(value: number, suffix = ''): string {
 }
 
 export default function ScenarioResults(props: Props) {
-  const { base = null, scenario = null } = props;
+  const { base = null, scenario = null, isRunning = false } = props;
+
+  if (isRunning) {
+    return (
+      <div className="rounded-[var(--radius)] border bg-card p-6 text-sm text-muted-foreground shadow-sm">
+        Calculating scenario impact…
+      </div>
+    );
+  }
 
   if (!base || !scenario) {
     return (
@@ -65,13 +78,20 @@ export default function ScenarioResults(props: Props) {
     );
   }
 
+  const baseLowest = base.lowestBalance ?? base.lowest_balance ?? 0;
+  const scenarioLowest = scenario.lowestBalance ?? scenario.lowest_balance ?? 0;
+  const baseLowestDate = base.lowestBalanceDate ?? base.lowest_balance_date ?? null;
+  const scenarioLowestDate = scenario.lowestBalanceDate ?? scenario.lowest_balance_date ?? null;
+  const baseShortfallDate = base.firstShortfallDate ?? base.firstBelowBufferDate ?? base.first_below_buffer_date ?? null;
+  const scenarioShortfallDate = scenario.firstShortfallDate ?? scenario.firstBelowBufferDate ?? scenario.first_below_buffer_date ?? null;
+
   const lowestChange =
     typeof props.changeInLowestBalance === 'number'
       ? props.changeInLowestBalance
-      : scenario.lowestBalance - base.lowestBalance;
+      : scenarioLowest - baseLowest;
 
-  const baseShort = parseDate(base.firstShortfallDate);
-  const scenarioShort = parseDate(scenario.firstShortfallDate);
+  const baseShort = parseDate(baseShortfallDate);
+  const scenarioShort = parseDate(scenarioShortfallDate);
 
   let shortfallChange: number | null = null;
   if (typeof props.changeInFirstShortfallDays === 'number') {
@@ -86,31 +106,37 @@ export default function ScenarioResults(props: Props) {
     (shortfallChange !== null && shortfallChange < 0) ||
     (!baseShort && scenarioShort !== null);
 
+  const shortfallChangeText =
+    shortfallChange !== null
+      ? shortfallChange === 0
+        ? 'No change'
+        : signed(shortfallChange, ' days')
+      : !baseShort && scenarioShort !== null
+        ? 'New shortfall'
+        : baseShort !== null && !scenarioShort
+          ? 'Avoided'
+          : '—';
+
   const rows: Row[] = [
     {
       label: 'Lowest balance',
-      base: formatMoney(base.lowestBalance),
-      scenario: formatMoney(scenario.lowestBalance),
+      base: formatMoney(baseLowest),
+      scenario: formatMoney(scenarioLowest),
       change: formatMoney(lowestChange),
       worse: lowestChange < 0,
     },
     {
       label: 'Lowest balance date',
-      base: formatDate(base.lowestBalanceDate),
-      scenario: formatDate(scenario.lowestBalanceDate),
+      base: formatDate(baseLowestDate, '—'),
+      scenario: formatDate(scenarioLowestDate, '—'),
       change: '—',
       worse: false,
     },
     {
       label: 'First shortfall',
-      base: formatDate(base.firstShortfallDate),
-      scenario: formatDate(scenario.firstShortfallDate),
-      change:
-        shortfallChange === null
-          ? '—'
-          : shortfallChange === 0
-            ? 'No change'
-            : signed(shortfallChange, ' days'),
+      base: formatDate(baseShortfallDate, 'No shortfall'),
+      scenario: formatDate(scenarioShortfallDate, 'No shortfall'),
+      change: shortfallChangeText,
       worse: shortfallWorse,
     },
   ];

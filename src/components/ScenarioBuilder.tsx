@@ -7,12 +7,24 @@ import type { Customer } from '@/types/customer';
 
 type ScenarioType = 'pays_late' | 'does_not_pay';
 
-interface ScenarioOutcome {
+export interface ScenarioOutcome {
+  horizon?: number | string;
+  change?: string;
+  days?: number;
+  customerIds?: string[];
+  cashBuffer?: number;
+  base?: any;
+  scenario?: any;
   changeInLowestBalance?: number | null;
   changeInFirstShortfallDays?: number | null;
   change_in_lowest_balance?: number | null;
   change_in_first_shortfall_days?: number | null;
   [key: string]: any;
+}
+
+interface ScenarioBuilderProps {
+  onResult?: (outcome: ScenarioOutcome | null) => void;
+  onRunningChange?: (running: boolean) => void;
 }
 
 const PRESET = 'five_latest_payers_15_days_late';
@@ -21,31 +33,33 @@ function errorMessage(e: unknown, fallback: string): string {
   return e instanceof ApiError ? e.message : fallback;
 }
 
-export default function ScenarioBuilder() {
+export default function ScenarioBuilder({ onResult, onRunningChange }: ScenarioBuilderProps = {}) {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
+  const [horizon, setHorizon] = useState<'30' | '60' | '90'>('30');
   const [scenarioType, setScenarioType] = useState<ScenarioType | ''>('');
   const [delayDays, setDelayDays] = useState('15');
   const [validation, setValidation] = useState<string | null>(null);
   const [result, setResult] = useState<ScenarioOutcome | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRunning, setIsRunning] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [errorStatus, setErrorStatus] = useState<number | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadErrorStatus, setLoadErrorStatus] = useState<number | null>(null);
+  const [runError, setRunError] = useState<string | null>(null);
 
   const loadCustomers = useCallback(async () => {
     setIsLoading(true);
-    setError(null);
-    setErrorStatus(null);
+    setLoadError(null);
+    setLoadErrorStatus(null);
     try {
       const list = await getCustomers();
       setCustomers((Array.isArray(list) ? list : []).filter((c) => c && !c.archivedAt));
     } catch (e: unknown) {
       if (e instanceof ApiError) {
-        setErrorStatus(e.status);
-        setError(e.message);
+        setLoadErrorStatus(e.status);
+        setLoadError(e.message);
       } else {
-        setError(errorMessage(e, 'Could not load customers.'));
+        setLoadError(errorMessage(e, 'Could not load customers.'));
       }
     } finally {
       setIsLoading(false);
@@ -76,14 +90,20 @@ export default function ScenarioBuilder() {
 
   async function runScenario(query: Record<string, string | number | undefined>) {
     setIsRunning(true);
-    setError(null);
+    onRunningChange?.(true);
+    setRunError(null);
     try {
-      const r = await getWhatIf(query);
-      setResult(r as ScenarioOutcome);
+      const r = (await getWhatIf(query)) as ScenarioOutcome;
+      if (query.preset && Array.isArray(r?.customerIds)) {
+        setSelected(r.customerIds);
+      }
+      setResult(r);
+      onResult?.(r);
     } catch (e) {
-      setError(errorMessage(e, 'Could not run the scenario.'));
+      setRunError(errorMessage(e, 'Could not run the scenario.'));
     } finally {
       setIsRunning(false);
+      onRunningChange?.(false);
     }
   }
 
@@ -92,8 +112,8 @@ export default function ScenarioBuilder() {
     const message = validate();
     setValidation(message);
     if (message || scenarioType === '') return;
-    runScenario({
-      horizon: '30',
+    void runScenario({
+      horizon,
       change: scenarioType,
       days: scenarioType === 'pays_late' ? Number(delayDays) : undefined,
       customer_ids: selected.join(','),
@@ -104,7 +124,7 @@ export default function ScenarioBuilder() {
     setValidation(null);
     setScenarioType('pays_late');
     setDelayDays('15');
-    runScenario({ horizon: '30', preset: PRESET });
+    void runScenario({ horizon, preset: PRESET });
   }
 
   return (
@@ -122,6 +142,26 @@ export default function ScenarioBuilder() {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
+        <fieldset className="space-y-2">
+          <legend className="mb-1 text-sm font-medium">Horizon</legend>
+          <div className="flex gap-2">
+            {(['30', '60', '90'] as const).map((h) => (
+              <button
+                key={h}
+                type="button"
+                onClick={() => setHorizon(h)}
+                className={`rounded-[var(--radius)] border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  horizon === h
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'bg-background text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {h} days
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
         <fieldset className="space-y-2">
           <legend className="mb-1 text-sm font-medium">Scenario</legend>
           <label className="flex items-center gap-2 text-sm">
@@ -177,14 +217,19 @@ export default function ScenarioBuilder() {
           )}
         </fieldset>
 
-        {validation && <p className="text-sm text-[#B91C1C]">{validation}</p>}
-        {error && (
+        {validation && <p role="alert" className="text-sm text-[#B91C1C]">{validation}</p>}
+        {loadError && (
           <ErrorCard
-            status={errorStatus}
-            message={error}
+            status={loadErrorStatus}
+            message={loadError}
             onRetry={loadCustomers}
             className="my-2"
           />
+        )}
+        {runError && (
+          <p role="alert" className="rounded-[var(--radius)] border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            {runError}
+          </p>
         )}
 
         <button
@@ -196,7 +241,7 @@ export default function ScenarioBuilder() {
         </button>
       </form>
 
-      {result && (
+      {!onResult && result && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="rounded-[var(--radius)] bg-muted p-3">
             <p className="text-xs text-muted-foreground">Change in lowest balance</p>
